@@ -156,11 +156,46 @@ function pageCoords(page) {
   return c && typeof c.lat === 'number' && typeof c.lon === 'number' ? c : null;
 }
 
-function bestByName(pages, placeName, minScore) {
+/**
+ * True when the article's title is only a part of the place's name: "Shinjuku" for the
+ * department store "Isetan Shinjuku", "Paris" for "Hotel Paris Opera". Such an article is
+ * usually about the area or the chain the place belongs to, not about the place.
+ */
+function titleIsPartOfName(placeName, articleTitle) {
+  const place = normalizeName(placeName).split(' ');
+  const title = normalizeName(articleTitle).split(' ');
+  return title.length < place.length && title.every((t) => place.includes(t));
+}
+
+/** Leading words that say nothing about which place it is ("The British Museum"). */
+const LEADING_FILLER = new Set(['the', 'le', 'la', 'les', 'el', 'los', 'las', 'il', 'der', 'die', 'das', 'de', 'het']);
+
+/**
+ * A part-of-the-name title is still the place itself when the name merely adds a kind or a
+ * location to it: "Louvre Museum" -> "Louvre", "Eiffel Tower Paris" -> "Eiffel Tower". The
+ * title then starts the name. "Isetan Shinjuku" -> "Shinjuku" does not.
+ */
+function titleStartsName(placeName, articleTitle) {
+  const place = normalizeName(placeName).split(' ');
+  while (place.length > 1 && LEADING_FILLER.has(place[0])) place.shift();
+  const title = normalizeName(articleTitle).split(' ');
+  while (title.length > 1 && LEADING_FILLER.has(title[0])) title.shift();
+  return title.every((t, i) => place[i] === t);
+}
+
+/**
+ * The best-matching page by title. `partOfName` says what to do with a title that is only
+ * a part of the place's name: 'never' accept it, or accept it only when it is the 'start'.
+ */
+function bestByName(pages, placeName, minScore, partOfName) {
   let best = null;
   for (const page of pages) {
     const score = nameScore(placeName, page.title);
-    if (score >= minScore && (!best || score > best.score)) best = { page, score };
+    if (score < minScore) continue;
+    if (titleIsPartOfName(placeName, page.title)) {
+      if (partOfName === 'never' || !titleStartsName(placeName, page.title)) continue;
+    }
+    if (!best || score > best.score) best = { page, score };
   }
   return best ? best.page : null;
 }
@@ -195,6 +230,8 @@ function parseWikipediaUrl(value) {
  * 1. Articles pinned within NEARBY_RADIUS_M of the place whose title matches its name.
  * 2. Otherwise a search by name, accepted only on a close title match that is not
  *    pinned somewhere else (a café called "Paris" must not get the article on Paris).
+ * A title that is only a part of the name ("Shinjuku" for "Isetan Shinjuku") is accepted
+ * in step 1 when it starts the name, and never in step 2.
  */
 async function findInLanguage(place, lang, http) {
   const name = String(place.name || '').trim();
@@ -212,7 +249,7 @@ async function findInLanguage(place, lang, http) {
       },
       http,
     );
-    const hit = bestByName(nearby, name, MIN_SCORE_NEARBY);
+    const hit = bestByName(nearby, name, MIN_SCORE_NEARBY, 'start');
     if (hit) return toResult(hit, lang);
   }
 
@@ -227,7 +264,8 @@ async function findInLanguage(place, lang, http) {
     if (hasCoords) return !!c && distanceKm(place.lat, place.lng, c.lat, c.lon) <= NAME_SEARCH_MAX_DISTANCE_KM;
     return true;
   });
-  const hit = bestByName(plausible, name, MIN_SCORE_BY_NAME);
+  // Away from the pin there is nothing but the name to go on, so the title has to cover it.
+  const hit = bestByName(plausible, name, MIN_SCORE_BY_NAME, 'never');
   return hit ? toResult(hit, lang) : null;
 }
 
@@ -316,4 +354,4 @@ function hasWikipediaLink(text) {
   return /\(<?https:\/\/[a-z-]{2,12}(\.m)?\.wikipedia\.org\/wiki\/[^)\s]+\)/.test(String(text || ''));
 }
 
-module.exports = { lookupPlace, searchArticles, fetchArticle, aboutText, hasWikipediaLink, escapeMarkdown, userAgent, summarize, nameScore, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };
+module.exports = { lookupPlace, searchArticles, fetchArticle, aboutText, hasWikipediaLink, escapeMarkdown, userAgent, summarize, nameScore, titleIsPartOfName, titleStartsName, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };

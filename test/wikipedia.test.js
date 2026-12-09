@@ -136,3 +136,22 @@ test('fetchArticle reads one article by title and refuses an unusable language',
   assert.equal(await fetchArticle('Rundetaarn', 'evil.example/', { fetchImpl }), null);
   assert.equal(calls.length, 1);
 });
+
+test('an article whose title is only part of the place name is not taken for the place', async () => {
+  const far = { coordinates: [{ lat: 35.7, lon: 139.71, primary: true }] };
+  const isetan = { name: 'Isetan Shinjuku', lat: 35.691574, lng: 139.704647 };
+  // By name: "Shinjuku" (the ward) and "Isetan" (the chain) both only cover part of the name.
+  let stub = stubFetch((p) => (p.generator === 'search' ? [page('Shinjuku', far), page('Isetan', far)] : []));
+  assert.equal(await lookupPlace(isetan, ['en'], { fetchImpl: stub.fetchImpl }), null);
+  // Next to the pin, a title that starts the name is the place ("Louvre Museum" -> "Louvre") ...
+  stub = stubFetch((p) => (p.generator === 'geosearch' ? [page('Louvre')] : []));
+  assert.equal((await lookupPlace({ name: 'Louvre Museum', lat: 48.86, lng: 2.33 }, ['en'], { fetchImpl: stub.fetchImpl })).title, 'Louvre');
+  stub = stubFetch((p) => (p.generator === 'geosearch' ? [page('British Museum')] : []));
+  assert.equal((await lookupPlace({ name: 'The British Museum', lat: 51.5, lng: -0.1 }, ['en'], { fetchImpl: stub.fetchImpl })).title, 'British Museum');
+  // ... and one that only ends it is the area ("Isetan Shinjuku" -> "Shinjuku").
+  stub = stubFetch((p) => (p.generator === 'geosearch' ? [page('Shinjuku')] : []));
+  assert.equal(await lookupPlace(isetan, ['en'], { fetchImpl: stub.fetchImpl }), null);
+  // A title longer than the name is still fine either way ("Tivoli" -> "Tivoli Gardens").
+  stub = stubFetch((p) => (p.generator === 'search' ? [page('Tivoli Gardens', { coordinates: [{ lat: 55.67, lon: 12.57, primary: true }] })] : []));
+  assert.equal((await lookupPlace({ name: 'Tivoli', lat: 55.6737, lng: 12.5681 }, ['en'], { fetchImpl: stub.fetchImpl })).title, 'Tivoli Gardens');
+});

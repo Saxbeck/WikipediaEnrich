@@ -175,8 +175,8 @@ test('a picked article becomes the place\'s article and is remembered', async ()
   const data = await t.pick({ title: 'Eiffel Tower', articleLang: 'en' });
   assert.equal(data.state, 'found');
   assert.equal(data.url, 'https://en.wikipedia.org/wiki/Eiffel_Tower');
-  assert.equal(data.autoFill, true); // the About text is empty: the widget fills it next
-  assert.equal(t.writes.length, 0);
+  assert.equal(data.written, true); // the About text was empty: the pick fills it
+  assert.equal(t.place.description, ABOUT);
   assert.equal(t.meta.get('place:7:pick').title, 'Eiffel Tower');
   // The next view needs no lookup: the pick was cached as the summary.
   const before = t.lookups();
@@ -189,4 +189,37 @@ test('a pick needs a title and a usable language', async () => {
   assert.equal((await t.pick({ title: '', articleLang: 'en' })).state, 'none');
   assert.equal((await t.pick({ title: 'Eiffel Tower', articleLang: 'not a language' })).state, 'none');
   assert.equal((await t.pick({ title: 'Eiffel Tower', articleLang: 'en', placeId: '999' })).state, 'no-place');
+});
+
+const OTHER_ARTICLE_ABOUT = 'Shinjuku is a special ward of Tokyo.\n\n[Wikipedia](https://en.wikipedia.org/wiki/Shinjuku)';
+
+test('picking another article rewrites an About text that came from Wikipedia, never the user\'s own', async () => {
+  const wrong = setup({ description: OTHER_ARTICLE_ABOUT });
+  const data = await wrong.pick({ title: 'Eiffel Tower', articleLang: 'en' });
+  assert.equal(data.written, true);
+  assert.equal(data.about, 'wikipedia');
+  assert.equal(wrong.place.description, ABOUT);
+
+  const own = setup({ description: 'Our own note.' });
+  const kept = await own.pick({ title: 'Eiffel Tower', articleLang: 'en' });
+  assert.equal(kept.about, 'other');
+  assert.equal(own.writes.length, 0);
+
+  const off = setup({ config: { auto_fill: false } });
+  assert.equal((await off.pick({ title: 'Eiffel Tower', articleLang: 'en' })).about, 'empty');
+  assert.equal(off.writes.length, 0);
+});
+
+test('"no article fits" is remembered, clears a Wikipedia About text and stops the lookup', async () => {
+  const t = setup({ description: OTHER_ARTICLE_ABOUT });
+  assert.deepEqual(await t.pick({ none: true }), { state: 'none', size: 'button' });
+  assert.equal(t.place.description, '');
+  assert.deepEqual(t.meta.get('place:7:pick').none, true);
+  const before = t.lookups();
+  assert.equal((await t.summary()).state, 'none');
+  assert.equal(t.lookups(), before);
+
+  const own = setup({ description: 'Our own note.' });
+  await own.pick({ none: true });
+  assert.equal(own.place.description, 'Our own note.');
 });

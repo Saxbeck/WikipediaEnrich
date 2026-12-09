@@ -26,12 +26,19 @@ An article is only used when it is clearly about the place:
 1. Articles pinned within 1 km of the place whose title matches the place's name.
 2. Otherwise a search by name, accepted only on a close title match that is not pinned more than 25 km away.
    A café called "Paris" in Copenhagen does not get the article about Paris.
+   An article that covers only part of the name is not enough either: "Isetan Shinjuku" does not get the
+   article about Shinjuku.
 3. A place whose website already is a Wikipedia link uses that article directly.
 
 Places without a matching article are not changed. Their card says so and offers **Search Wikipedia**: a
 search box, filled with the place's name, that lists up to five articles. Picking one makes it the place's
 article from then on, and an empty About text is filled from it. The pick is stored on the place, so it
 needs the right to edit the place to last beyond the current view.
+
+The pencil button next to **Read on Wikipedia** opens the same search for a place that already has an
+article, to swap a wrong match. Picking another article also rewrites an About text that came from
+Wikipedia; text you wrote yourself is never touched. **No article fits this place** removes the article
+and its About text, and the place stays without one.
 
 The summary is written in the user's TREK language when Wikipedia has the article in that language, and in
 English otherwise. Answers are cached on the place for 30 days (3 days when nothing was found) and looked up

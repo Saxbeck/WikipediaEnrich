@@ -2,14 +2,16 @@
 const { definePlugin } = require('trek-plugin-sdk');
 const { lookupPlace, searchArticles, fetchArticle, wikiLang, aboutText, hasWikipediaLink } = require('./wikipedia');
 
-const CACHE_VERSION = 1;
+// Raised when the matching rules change, so answers found under the old rules are looked up again.
+const CACHE_VERSION = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HIT_TTL_MS = 30 * DAY_MS; // an article's lead rarely changes
 const MISS_TTL_MS = 3 * DAY_MS; // retry sooner: the article may get written or the pin fixed
 const MAX_TRIPS_TO_SCAN = 30;
 // Plugin-private note on a place: "the About text was filled from Wikipedia once".
 const FILLED_KEY = 'about';
-// Plugin-private note on a place: the article someone picked by hand, `{ lang, title }`.
+// Plugin-private note on a place: the article someone picked by hand, `{ lang, title }`,
+// or `{ none: true }` when they said that no article fits.
 // It outlives the summary cache, so the pick is not lost when the cache expires.
 const PICK_KEY = 'pick';
 
@@ -96,6 +98,7 @@ async function remember(ctx, place, key, value) {
 async function readPick(ctx, place) {
   try {
     const pick = await ctx.meta.get('place', place.id, PICK_KEY);
+    if (pick && pick.none === true) return { none: true };
     return pick && typeof pick.title === 'string' && typeof pick.lang === 'string' ? pick : null;
   } catch {
     return null;
@@ -141,8 +144,11 @@ async function resolve(ctx, input) {
   try {
     const http = { contact: ctx.config && ctx.config.contact };
     const pick = await readPick(ctx, place);
-    if (pick) result = await fetchArticle(pick.title, pick.lang, http);
-    if (!result) result = await lookupPlace(place, langs, http);
+    if (pick && pick.none) result = null;
+    else {
+      if (pick) result = await fetchArticle(pick.title, pick.lang, http);
+      if (!result) result = await lookupPlace(place, langs, http);
+    }
   } catch (err) {
     lookupFailed(ctx, place, err);
     return { state: 'unavailable' };
@@ -228,9 +234,11 @@ module.exports = definePlugin({
       },
     },
     {
-      // POST /pick { placeId, tripId, lang, title, articleLang }
-      // Uses the article the person picked from /search as this place's article from now on.
-      // -> the /summary answer | { state: 'none' } (no such article) | 'no-place' | 'unavailable'
+      // POST /pick { placeId, tripId, lang, title, articleLang }   or   { ..., none: true }
+      // Uses the article the person picked from /search as this place's article from now on,
+      // or, with `none`, remembers that no article fits. An About text that came from
+      // Wikipedia follows the choice: it is rewritten from the new article, or cleared.
+      // -> the /summary answer (+ `written`) | { state: 'none' } | 'no-place' | 'unavailable'
       method: 'POST',
       path: '/pick',
       auth: true,
@@ -238,6 +246,24 @@ module.exports = definePlugin({
         const input = req.body && typeof req.body === 'object' ? req.body : {};
         const place = await readPlace(ctx, input);
         if (!place) return reply(ctx, { state: 'no-place' });
+        const tripId = toId(place.trip_id) || toId(input.tripId);
+        const cacheKey = `summary:${languagesFor(ctx, input.lang)[0]}`;
+        const cache = (result) => ({ v: CACHE_VERSION, fp: fingerprint(place), at: Date.now(), result });
+        const about = aboutState(place);
+
+        if (input.none === true) {
+          await remember(ctx, place, PICK_KEY, { none: true, at: Date.now() });
+          await remember(ctx, place, cacheKey, cache(null));
+          if (about === 'wikipedia') {
+            try {
+              await ctx.places.update(tripId, place.id, { description: '' });
+            } catch (err) {
+              ctx.log.info(`could not clear the About text of place ${place.id}: ${err && err.message}`);
+            }
+          }
+          return reply(ctx, { state: 'none' });
+        }
+
         const lang = wikiLang(input.articleLang);
         const title = String(input.title || '').trim().slice(0, 300);
         if (!lang || !title) return reply(ctx, { state: 'none' });
@@ -253,9 +279,22 @@ module.exports = definePlugin({
 
         // Both need the right to edit the place. Without it the pick lasts for this view only.
         await remember(ctx, place, PICK_KEY, { lang, title: result.title, at: Date.now() });
-        const cacheKey = `summary:${languagesFor(ctx, input.lang)[0]}`;
-        await remember(ctx, place, cacheKey, { v: CACHE_VERSION, fp: fingerprint(place), at: Date.now(), result });
-        return summaryAnswer(ctx, place, result);
+        await remember(ctx, place, cacheKey, cache(result));
+
+        // The person chose this article, so an About text that holds another article's
+        // summary is replaced, and an empty one is filled unless the admin switched that off.
+        // Their own text is never touched here.
+        if (about === 'wikipedia' || (about === 'empty' && autoFillEnabled(ctx))) {
+          try {
+            await ctx.places.update(tripId, place.id, { description: aboutText(result) });
+          } catch (err) {
+            ctx.log.info(`could not write the About text of place ${place.id}: ${err && err.message}`);
+            return found(ctx, result, about, { written: false });
+          }
+          await remember(ctx, place, FILLED_KEY, { at: Date.now(), url: result.url });
+          return found(ctx, result, 'wikipedia', { written: true });
+        }
+        return found(ctx, result, about);
       },
     },
     {
