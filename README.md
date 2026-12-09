@@ -68,8 +68,9 @@ The place's name and coordinates are sent to Wikipedia as search terms. No user 
 
 ## Setup
 
-1. Install: **Admin → Plugins → Upload plugin** and choose `plugin.zip` (see [Build](#build)), or pick the
-   plugin on the Discover tab once it is in the registry.
+1. Install: pick the plugin on **Admin → Plugins → Discover** when your TREK uses our registry
+   ([Saxbeck/trek-plugins](https://github.com/Saxbeck/trek-plugins)), or use **Upload plugin** and choose
+   `plugin.zip` from the [latest release](https://github.com/Saxbeck/WikipediaEnrich/releases/latest).
 2. Review the four permissions and turn on **Enable plugin**.
 3. Open any place in a trip. Its About text is filled in, and the Wikipedia card appears at the bottom of
    the place's details.
@@ -95,6 +96,15 @@ npx trek-plugin-sdk pack      # writes plugin.zip for Admin → Plugins → Uplo
 
 The dev preview has no place to open, so `dev-fixtures.json` names one (`config.previewPlaceId`) from its
 sample trip. Change the id there to preview another sample place.
+
+## Release
+
+1. Raise `version` in `trek-plugin.json` and `package.json`, commit and push.
+2. Run **Actions → Release → Run workflow**, or push the tag (`git tag v1.2.3 && git push origin v1.2.3`).
+
+The workflow runs the tests, packs the plugin and publishes `plugin.zip` as a GitHub release. Our registry
+picks the release up within the hour, and TREK then offers it as an update. A version is released once: the
+registry pins the zip's checksum, so the workflow refuses to replace an existing release.
 
 ## License
 
