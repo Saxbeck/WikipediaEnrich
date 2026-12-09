@@ -35,7 +35,7 @@ search box, filled with the place's name, that lists up to five articles. Pickin
 article from then on, and an empty About text is filled from it. The pick is stored on the place, so it
 needs the right to edit the place to last beyond the current view.
 
-The pencil button next to **Read on Wikipedia** opens the same search for a place that already has an
+The search button next to **Read on Wikipedia** opens the same search for a place that already has an
 article, to swap a wrong match. Picking another article also rewrites an About text that came from
 Wikipedia; text you wrote yourself is never touched. **No article fits this place** removes the article
 and its About text, and the place stays without one.
