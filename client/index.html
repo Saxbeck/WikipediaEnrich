@@ -203,10 +203,30 @@
       $('more').hidden = size !== 'full' && !(foldable && expanded);
     }
 
+    // Tell TREK how tall the card is. The design kit reports the page's scroll height, which
+    // is never less than the frame itself: that makes the frame grow but never shrink, so a
+    // small card would sit in a tall, mostly empty box. Report the card's own height, and
+    // do it one task later than the kit (which reports from its own ResizeObserver and after
+    // every context message), because the host keeps whichever height arrives last.
+    var fitTimer = null;
+    function fit() {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(function () {
+        var card = $('card');
+        var px = function (v) { return parseFloat(v) || 0; };
+        var body = getComputedStyle(document.body);
+        var h = Math.ceil(card.getBoundingClientRect().bottom + window.scrollY +
+          px(getComputedStyle(card).marginBottom) + px(body.marginBottom) + px(body.paddingBottom));
+        if (h > 0) trek.resize(h);
+      }, 0);
+    }
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(document.body);
+
     function show(which) {
       $('loading').hidden = which !== 'loading';
       $('article').hidden = which !== 'article';
       $('note').hidden = which !== 'note';
+      fit();
     }
 
     function note(message, canRetry) {
@@ -298,6 +318,7 @@
       // The host re-sends the context on every theme or accent change; only a new place,
       // trip or language is a reason to ask again.
       var key = [ctx.placeId, ctx.tripId, ctx.locale].join('|');
+      fit(); // the kit reports the page height after this handler; see fit()
       if (key === loadedKey) return;
       loadedKey = key;
       current = ctx;
@@ -318,7 +339,7 @@
     ['open', 'open-wide', 'open-icon'].forEach(function (id) {
       $(id).addEventListener('click', function () { if (shown) trek.openExternal(shown.url); });
     });
-    $('toggle').addEventListener('click', function () { expanded = !expanded; layout(); });
+    $('toggle').addEventListener('click', function () { expanded = !expanded; layout(); fit(); });
     $('use').addEventListener('click', useAsAbout);
     $('retry').addEventListener('click', function () { if (current) load(false); });
   </script>

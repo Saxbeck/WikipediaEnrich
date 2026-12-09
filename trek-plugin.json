@@ -1,7 +1,7 @@
 {
   "id": "wikipedia-enrich",
   "name": "Wikipedia Enrich",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "apiVersion": 1,
   "author": "Saxbeck",
   "description": "Fills a place's About text with a short Wikipedia summary and a link to the article.",
