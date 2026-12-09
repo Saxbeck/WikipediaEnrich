@@ -12,9 +12,10 @@ When you open a place in a trip, the plugin looks for the Wikipedia article abou
 - **An empty About text is filled in.** The plugin writes a two-to-three sentence summary and a `Wikipedia`
   link to the article into the place's About text (the "About the place" field of the edit form, shown as
   *Description* in the details, under the name in the places list and the day plan, and in the PDF).
-- **Text that is already there is left alone.** The place's details then show a Wikipedia card with the
-  summary and a **Use as About text** button, which replaces the text after asking.
-- **A button opens the article.** The card always has a **Read on Wikipedia** button.
+- **Text that is already there is left alone.** The Wikipedia card in the place's details then has an arrow
+  that unfolds the summary and a **Use as About text** button, which replaces the text after asking.
+- **A button opens the article.** The card is a single **Read on Wikipedia** button by default; an
+  instance setting makes it larger (see [Card size](#card-size)).
 
 The summary is the opening of the article cut at a sentence boundary (at most about 360 characters), not the
 whole text. The automatic fill happens once per place: clear the About text afterwards and it stays cleared.
@@ -33,10 +34,26 @@ The summary is written in the user's TREK language when Wikipedia has the articl
 English otherwise. Answers are cached on the place for 30 days (3 days when nothing was found) and looked up
 again when the place is renamed or moved.
 
+## Card size
+
+The card sits at the bottom of a place's details. **Card size** in the instance settings picks how much
+room it takes there:
+
+| Size | Shows | Height in the details |
+|---|---|---|
+| Button (default) | Only the **Read on Wikipedia** button | about 50 px |
+| Slim | The article's title on one line, with a link icon | about 44 px |
+| Compact | Title and short description, with a link icon | about 54 px |
+| Full | A heading, title, short description and a full-size button | about 150 px |
+
+In the three smaller sizes the summary and **Use as About text** stay folded behind an arrow, which is only
+there when the summary is not already the place's About text. Full shows them without a click. TREK draws
+the box around every plugin card and keeps it visible, so the card cannot be hidden completely.
+
 ## Screenshots
 
-`docs/screenshot.png` shows the card for the Eiffel Tower in the SDK's preview frame, for a place whose About
-text has not been filled.
+`docs/screenshot.png` shows the card at its default size for the Eiffel Tower in the SDK's preview frame,
+for a place whose About text has not been filled, with the summary unfolded.
 
 ## Permissions
 
@@ -61,6 +78,7 @@ Instance settings (plugin row → **⋯ → Instance settings**):
 
 | Setting | Default | Meaning |
 |---|---|---|
+| Card size | Button | How large the Wikipedia card is in a place's details: Button, Slim, Compact or Full. See [Card size](#card-size). |
 | Fill empty About texts automatically | on | Off: nothing is written until someone presses **Use as About text** on the card. |
 | Wikipedia language | `auto` | `auto` follows each user's TREK language. Set a code such as `en`, `de` or `fr` to use one edition for everyone. English is tried when that edition has no article. |
 | Contact for Wikipedia | empty | A URL or email address for your instance. Wikipedia's API asks clients to identify themselves and throttles those that do not; the value is sent in the `User-Agent` header of the plugin's requests. |

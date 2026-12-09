@@ -143,8 +143,15 @@ test('with the automatic fill switched off, nothing is written until asked', asy
 
 test('a place the user cannot read, or no place at all, is reported as such', async () => {
   const t = setup();
-  assert.deepEqual(await t.summary({ placeId: '999' }), { state: 'no-place' });
-  assert.deepEqual(await t.summary({ placeId: undefined }), { state: 'no-place' });
-  assert.deepEqual(await t.about({ placeId: '999', replace: true }), { state: 'no-place' });
+  assert.deepEqual(await t.summary({ placeId: '999' }), { state: 'no-place', size: 'button' });
+  assert.deepEqual(await t.summary({ placeId: undefined }), { state: 'no-place', size: 'button' });
+  assert.deepEqual(await t.about({ placeId: '999', replace: true }), { state: 'no-place', size: 'button' });
   assert.equal(t.writes.length, 0);
+});
+
+test('every answer carries the card size, which is "button" unless the admin picks another', async () => {
+  assert.equal((await setup().summary()).size, 'button');
+  assert.equal((await setup({ config: { card_size: 'compact' } }).summary()).size, 'compact');
+  assert.equal((await setup({ config: { card_size: 'Full' } }).about()).size, 'full');
+  assert.equal((await setup({ config: { card_size: 'huge' } }).summary()).size, 'button');
 });

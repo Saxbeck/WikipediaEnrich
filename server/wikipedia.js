@@ -2,7 +2,7 @@
 // its lead section down to a short summary. No TREK APIs in here, so it can be tested
 // with a stubbed fetch (see test/wikipedia.test.js).
 
-const USER_AGENT_BASE = 'trek-plugin-wikipedia-enrich/1.1';
+const USER_AGENT_BASE = 'trek-plugin-wikipedia-enrich/1.2';
 const REQUEST_TIMEOUT_MS = 6000;
 
 // How far from the place's pin an article may be and still count as "the same thing".

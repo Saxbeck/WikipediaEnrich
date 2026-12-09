@@ -102,9 +102,9 @@ test('a place whose website is a Wikipedia article uses that article', async () 
 test('the admin contact is sent in the User-Agent, and cannot break out of it', async () => {
   const { fetchImpl, calls } = stubFetch(() => []);
   await lookupPlace({ name: 'Anywhere' }, ['en'], { fetchImpl, contact: 'https://trek.example.com' });
-  assert.equal(calls[0].headers['user-agent'], 'trek-plugin-wikipedia-enrich/1.1 (https://trek.example.com)');
-  assert.equal(userAgent('a)\r\nX-Evil: 1 (b'), 'trek-plugin-wikipedia-enrich/1.1 (aX-Evil: 1 b)');
-  assert.equal(userAgent(''), 'trek-plugin-wikipedia-enrich/1.1 (TREK travel planner plugin)');
+  assert.equal(calls[0].headers['user-agent'], 'trek-plugin-wikipedia-enrich/1.2 (https://trek.example.com)');
+  assert.equal(userAgent('a)\r\nX-Evil: 1 (b'), 'trek-plugin-wikipedia-enrich/1.2 (aX-Evil: 1 b)');
+  assert.equal(userAgent(''), 'trek-plugin-wikipedia-enrich/1.2 (TREK travel planner plugin)');
 });
 
 test('the About text is the summary plus a Markdown link that survives odd characters', () => {

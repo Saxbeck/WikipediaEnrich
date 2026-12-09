@@ -1,7 +1,7 @@
 {
   "id": "wikipedia-enrich",
   "name": "Wikipedia Enrich",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "apiVersion": 1,
   "author": "Saxbeck",
   "description": "Fills a place's About text with a short Wikipedia summary and a link to the article.",
@@ -28,6 +28,31 @@
     }
   },
   "settings": [
+    {
+      "key": "card_size",
+      "label": "Card size",
+      "input_type": "select",
+      "options": [
+        {
+          "value": "button",
+          "label": "Button: only \"Read on Wikipedia\""
+        },
+        {
+          "value": "slim",
+          "label": "Slim: the article title on one line"
+        },
+        {
+          "value": "compact",
+          "label": "Compact: title and short description"
+        },
+        {
+          "value": "full",
+          "label": "Full: heading, title, description and button"
+        }
+      ],
+      "hint": "How much room the Wikipedia card takes in a place's details. In the three smaller sizes the summary of a place that has its own About text unfolds with the arrow.",
+      "default": "button"
+    },
     {
       "key": "auto_fill",
       "label": "Fill empty About texts automatically",

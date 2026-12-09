@@ -10,10 +10,24 @@ const MAX_TRIPS_TO_SCAN = 30;
 // Plugin-private note on a place: "the About text was filled from Wikipedia once".
 const FILLED_KEY = 'about';
 
+// The card's sizes (instance setting "Card size"), smallest last. The widget draws them.
+const CARD_SIZES = ['full', 'compact', 'slim', 'button'];
+const DEFAULT_CARD_SIZE = 'button';
+
+function cardSize(ctx) {
+  const value = String((ctx.config && ctx.config.card_size) || '').trim().toLowerCase();
+  return CARD_SIZES.includes(value) ? value : DEFAULT_CARD_SIZE;
+}
+
 // Every outcome is a 200 with a `state`, because the host turns a non-2xx answer into a
-// rejected invoke() and the widget would lose the body.
-function reply(body) {
-  return { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+// rejected invoke() and the widget would lose the body. Each answer also carries the card
+// `size`, so the widget needs no second request to learn how to draw itself.
+function reply(ctx, body) {
+  return {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...body, size: cardSize(ctx) }),
+  };
 }
 
 function toId(value) {
@@ -133,30 +147,31 @@ async function wasFilledBefore(ctx, place) {
   }
 }
 
-function found(result, about, extra) {
-  return reply({ state: 'found', ...result, about, autoFill: false, ...extra });
+function found(ctx, result, about, extra) {
+  return reply(ctx, { state: 'found', ...result, about, autoFill: false, ...extra });
 }
 
 module.exports = definePlugin({
   routes: [
     {
       // GET /summary?placeId=..&tripId=..&lang=..   (reads only)
-      // -> { state: 'found', title, description, summary, url, lang, about, autoFill }
+      // -> { state: 'found', title, description, summary, url, lang, about, autoFill, size }
       //      about:    'empty' | 'wikipedia' | 'other', see aboutState
       //      autoFill: the widget should now POST /about to fill the empty About text
       //  | { state: 'none' }         no matching article
       //  | { state: 'no-place' }     no place given, or not one this user can read
       //  | { state: 'unavailable' }  Wikipedia could not be reached
+      //    size: 'full' | 'compact' | 'slim' | 'button', on every answer, see cardSize
       method: 'GET',
       path: '/summary',
       auth: true,
       async handler(req, ctx) {
         const r = await resolve(ctx, req.query || {});
-        if (r.state) return reply({ state: r.state });
-        if (!r.result) return reply({ state: 'none' });
+        if (r.state) return reply(ctx, { state: r.state });
+        if (!r.result) return reply(ctx, { state: 'none' });
         const about = aboutState(r.place);
         const autoFill = about === 'empty' && autoFillEnabled(ctx) && !(await wasFilledBefore(ctx, r.place));
-        return found(r.result, about, { autoFill });
+        return found(ctx, r.result, about, { autoFill });
       },
     },
     {
@@ -170,14 +185,14 @@ module.exports = definePlugin({
       async handler(req, ctx) {
         const input = req.body && typeof req.body === 'object' ? req.body : {};
         const r = await resolve(ctx, input);
-        if (r.state) return reply({ state: r.state });
-        if (!r.result) return reply({ state: 'none' });
+        if (r.state) return reply(ctx, { state: r.state });
+        if (!r.result) return reply(ctx, { state: 'none' });
 
         const about = aboutState(r.place);
-        if (about !== 'empty' && input.replace !== true) return found(r.result, about);
+        if (about !== 'empty' && input.replace !== true) return found(ctx, r.result, about);
         // The automatic fill runs once per place and only while the admin has it switched on.
         if (input.auto === true && (!autoFillEnabled(ctx) || (await wasFilledBefore(ctx, r.place)))) {
-          return found(r.result, about);
+          return found(ctx, r.result, about);
         }
 
         try {
@@ -185,10 +200,10 @@ module.exports = definePlugin({
           await ctx.places.update(r.tripId, r.place.id, { description: aboutText(r.result) });
         } catch (err) {
           ctx.log.info(`could not write the About text of place ${r.place.id}: ${err && err.message}`);
-          return found(r.result, about, { written: false });
+          return found(ctx, r.result, about, { written: false });
         }
         await remember(ctx, r.place, FILLED_KEY, { at: Date.now(), url: r.result.url });
-        return found(r.result, 'wikipedia', { written: true });
+        return found(ctx, r.result, 'wikipedia', { written: true });
       },
     },
   ],
