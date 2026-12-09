@@ -28,7 +28,10 @@ An article is only used when it is clearly about the place:
    A café called "Paris" in Copenhagen does not get the article about Paris.
 3. A place whose website already is a Wikipedia link uses that article directly.
 
-Places without a matching article show a one-line note and are not changed.
+Places without a matching article are not changed. Their card says so and offers **Search Wikipedia**: a
+search box, filled with the place's name, that lists up to five articles. Picking one makes it the place's
+article from then on, and an empty About text is filled from it. The pick is stored on the place, so it
+needs the right to edit the place to last beyond the current view.
 
 The summary is written in the user's TREK language when Wikipedia has the article in that language, and in
 English otherwise. Answers are cached on the place for 30 days (3 days when nothing was found) and looked up
@@ -61,10 +64,10 @@ for a place whose About text has not been filled, with the summary unfolded.
 |---|---|
 | `db:read:trips` | Reads the opened place's name, coordinates, website and About text to find its article and to see whether the About text is empty. |
 | `db:write:places` | Writes the summary into the place's About text. Only that one field is changed, and only for users who may edit the place. |
-| `db:meta` | Caches the found summary on the place, in storage private to this plugin, so Wikipedia is not asked again on every view, and notes that the About text was filled once. |
+| `db:meta` | Caches the found summary on the place, in storage private to this plugin, so Wikipedia is not asked again on every view, notes that the About text was filled once, and remembers an article picked by hand. |
 | `http:outbound:*.wikipedia.org` | Calls the Wikipedia API. The subdomain is the language edition (`en.`, `de.`, `fr.` ...), which depends on each user's language. |
 
-The place's name and coordinates are sent to Wikipedia as search terms. No user or trip information is sent.
+The place's name and coordinates, and whatever is typed into the card's search box, are sent to Wikipedia as search terms. No user or trip information is sent.
 
 ## Setup
 

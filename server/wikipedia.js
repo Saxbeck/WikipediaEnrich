@@ -17,6 +17,10 @@ const SUMMARY_MAX_CHARS = 360;
 const SUMMARY_MAX_SENTENCES = 3;
 const SUMMARY_ENOUGH_CHARS = 160;
 
+// The search a person runs by hand when no article matched on its own.
+const SEARCH_RESULTS = 5;
+const SEARCH_QUERY_MAX_CHARS = 100;
+
 /** TREK locale ("de", "pt-BR", "zh-TW") -> Wikipedia subdomain, or null if unusable. */
 function wikiLang(locale) {
   if (typeof locale !== 'string') return null;
@@ -249,6 +253,41 @@ async function lookupPlace(place, langs, options = {}) {
 }
 
 /**
+ * A free-text search on one language edition after the other, for the person to pick from
+ * when no article matched the place on its own. Returns up to `limit` articles of the first
+ * language that has any, best match first: `[{ title, description, lang }]`.
+ */
+async function searchArticles(query, langs, options = {}) {
+  const http = { fetchImpl: options.fetchImpl || fetch, contact: options.contact };
+  const text = String(query || '').trim().slice(0, SEARCH_QUERY_MAX_CHARS);
+  if (!text) return [];
+  const limit = options.limit || SEARCH_RESULTS;
+  for (const lang of langs) {
+    const pages = await queryWikipedia(
+      lang,
+      { generator: 'search', gsrsearch: text, gsrlimit: String(limit), gsrnamespace: '0' },
+      http,
+    );
+    if (pages.length === 0) continue;
+    // The API returns pages by id; `index` is the search rank.
+    return pages
+      .sort((a, b) => (a.index || 0) - (b.index || 0))
+      .map((page) => ({ title: page.title, description: page.description || null, lang }));
+  }
+  return [];
+}
+
+/** One article by its exact title: `{ title, description, summary, url, lang }`, or null. */
+async function fetchArticle(title, lang, options = {}) {
+  const http = { fetchImpl: options.fetchImpl || fetch, contact: options.contact };
+  const name = String(title || '').trim();
+  const edition = wikiLang(lang);
+  if (!name || !edition) return null;
+  const pages = await queryWikipedia(edition, { titles: name }, http);
+  return pages[0] ? toResult(pages[0], edition) : null;
+}
+
+/**
  * Escape what Markdown would read as formatting, so a summary shows as the plain text it
  * is. Only the characters that change the rendering: a few TREK lists show the raw text.
  */
@@ -277,4 +316,4 @@ function hasWikipediaLink(text) {
   return /\(<?https:\/\/[a-z-]{2,12}(\.m)?\.wikipedia\.org\/wiki\/[^)\s]+\)/.test(String(text || ''));
 }
 
-module.exports = { lookupPlace, aboutText, hasWikipediaLink, escapeMarkdown, userAgent, summarize, nameScore, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };
+module.exports = { lookupPlace, searchArticles, fetchArticle, aboutText, hasWikipediaLink, escapeMarkdown, userAgent, summarize, nameScore, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };

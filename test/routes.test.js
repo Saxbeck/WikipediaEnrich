@@ -69,6 +69,9 @@ function setup({ description, config = {}, canEdit = true } = {}) {
   return {
     place,
     writes,
+    meta,
+    search: (extra) => call('GET', '/search', { placeId: '7', tripId: '3', lang: 'en', ...extra }),
+    pick: (extra) => call('POST', '/pick', { placeId: '7', tripId: '3', lang: 'en', ...extra }),
     lookups: () => lookups,
     summary: (extra) => call('GET', '/summary', { placeId: '7', tripId: '3', lang: 'en', ...extra }),
     about: (extra) => call('POST', '/about', { placeId: '7', tripId: '3', lang: 'en', ...extra }),
@@ -154,4 +157,36 @@ test('every answer carries the card size, which is "button" unless the admin pic
   assert.equal((await setup({ config: { card_size: 'compact' } }).summary()).size, 'compact');
   assert.equal((await setup({ config: { card_size: 'Full' } }).about()).size, 'full');
   assert.equal((await setup({ config: { card_size: 'huge' } }).summary()).size, 'button');
+});
+
+test('searching by hand lists articles, by the place name unless other words are given', async () => {
+  const t = setup({ description: 'Our own note.' });
+  const byName = await t.search();
+  assert.equal(byName.state, 'results');
+  assert.equal(byName.query, 'Eiffel Tower');
+  assert.deepEqual(byName.results, [{ title: 'Eiffel Tower', description: 'Tower in Paris, France', lang: 'en' }]);
+  assert.equal((await t.search({ q: '  iron lady  ' })).query, 'iron lady');
+  assert.equal(t.writes.length, 0);
+  assert.equal((await t.search({ placeId: '999' })).state, 'no-place');
+});
+
+test('a picked article becomes the place\'s article and is remembered', async () => {
+  const t = setup();
+  const data = await t.pick({ title: 'Eiffel Tower', articleLang: 'en' });
+  assert.equal(data.state, 'found');
+  assert.equal(data.url, 'https://en.wikipedia.org/wiki/Eiffel_Tower');
+  assert.equal(data.autoFill, true); // the About text is empty: the widget fills it next
+  assert.equal(t.writes.length, 0);
+  assert.equal(t.meta.get('place:7:pick').title, 'Eiffel Tower');
+  // The next view needs no lookup: the pick was cached as the summary.
+  const before = t.lookups();
+  assert.equal((await t.summary()).title, 'Eiffel Tower');
+  assert.equal(t.lookups(), before);
+});
+
+test('a pick needs a title and a usable language', async () => {
+  const t = setup();
+  assert.equal((await t.pick({ title: '', articleLang: 'en' })).state, 'none');
+  assert.equal((await t.pick({ title: 'Eiffel Tower', articleLang: 'not a language' })).state, 'none');
+  assert.equal((await t.pick({ title: 'Eiffel Tower', articleLang: 'en', placeId: '999' })).state, 'no-place');
 });

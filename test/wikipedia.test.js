@@ -1,7 +1,7 @@
 // Run with `npm test`. No network: Wikipedia is replaced by a stubbed fetch.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lookupPlace, aboutText, hasWikipediaLink, userAgent, summarize, nameScore, wikiLang, parseWikipediaUrl } = require('../server/wikipedia');
+const { lookupPlace, searchArticles, fetchArticle, aboutText, hasWikipediaLink, userAgent, summarize, nameScore, wikiLang, parseWikipediaUrl } = require('../server/wikipedia');
 
 /** A fetch that answers each API call from `answer(params, host)` and records the calls. */
 function stubFetch(answer) {
@@ -112,4 +112,27 @@ test('the About text is the summary plus a Markdown link that survives odd chara
   assert.equal(text, '1\\. FC Example \\*is\\* a \\[club] \\<b>.\n\n[Wikipedia](https://en.wikipedia.org/wiki/Noma_%28restaurant%29)');
   assert.equal(hasWikipediaLink(text), true);
   assert.equal(hasWikipediaLink('Our own note, see https://example.com'), false);
+});
+
+test('searchArticles lists matches in search order, from the first language that has any', async () => {
+  const { fetchImpl, calls } = stubFetch((p, host) =>
+    host === 'da.wikipedia.org'
+      ? []
+      : [page('Round Tower (Copenhagen)', { index: 2 }), page('Rundetaarn', { index: 1, description: 'tower in Copenhagen' })],
+  );
+  const results = await searchArticles('  rundetårn  ', ['da', 'en'], { fetchImpl });
+  assert.deepEqual(results.map((r) => r.title), ['Rundetaarn', 'Round Tower (Copenhagen)']);
+  assert.deepEqual(results[0], { title: 'Rundetaarn', description: 'tower in Copenhagen', lang: 'en' });
+  assert.equal(calls[0].params.gsrsearch, 'rundetårn');
+  assert.deepEqual(await searchArticles('   ', ['en'], { fetchImpl }), []);
+});
+
+test('fetchArticle reads one article by title and refuses an unusable language', async () => {
+  const { fetchImpl, calls } = stubFetch(() => [page('Rundetaarn')]);
+  const result = await fetchArticle('Rundetaarn', 'en', { fetchImpl });
+  assert.equal(result.title, 'Rundetaarn');
+  assert.equal(result.lang, 'en');
+  assert.equal(calls[0].params.titles, 'Rundetaarn');
+  assert.equal(await fetchArticle('Rundetaarn', 'evil.example/', { fetchImpl }), null);
+  assert.equal(calls.length, 1);
 });

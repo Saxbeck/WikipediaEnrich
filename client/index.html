@@ -38,6 +38,21 @@
     .wiki-line { height: 12px; border-radius: 6px; }
     .wiki-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
     .wiki-note p { margin: 0; flex: 1; min-width: 12ch; color: var(--text-muted); }
+    /* The search a person runs by hand when no article matched on its own. */
+    .wiki-search { display: flex; flex-direction: column; gap: 8px; }
+    .wiki-search-row { display: flex; gap: 6px; }
+    .wiki-search-row .trek-input { flex: 1; min-width: 0; }
+    .wiki-results { display: flex; flex-direction: column; gap: 4px; }
+    .wiki-result {
+      display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+      padding: 7px 9px; border-radius: 10px; border: 1px solid var(--border-primary); background: transparent;
+    }
+    .wiki-result:hover:not(:disabled) { background: var(--bg-hover); }
+    .wiki-result:disabled { opacity: .6; cursor: default; }
+    .wiki-result b { display: block; font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+    .wiki-result span { display: block; font-size: 12px; color: var(--text-muted); }
+    .wiki-result span::first-letter { text-transform: uppercase; }
+    .wiki:not([data-size="full"]) .wiki-search { padding: 6px 4px 4px; }
     [hidden] { display: none !important; }
 
     /* Full: heading, title, short description, then the summary and the buttons. */
@@ -65,6 +80,7 @@
       margin-top: 6px; padding: 10px 4px 6px; border-top: 1px solid var(--border-primary);
     }
     .wiki:not([data-size="full"]) .wiki-note { padding: 4px; }
+    .wiki:not([data-size="full"]) .wiki-note .trek-btn { padding: 6px 10px; font-size: 12.5px; border-radius: 9px; }
     .wiki:not([data-size="full"]) .wiki-rowmark { margin-left: 4px; }
 
     /* Compact: title over the short description, the link as an icon. */
@@ -140,6 +156,17 @@
       <span class="wiki-mark wiki-rowmark" aria-hidden="true">W</span>
       <p id="note-text"></p>
       <button class="trek-btn trek-btn--secondary" id="retry" type="button" hidden></button>
+      <button class="trek-btn trek-btn--secondary" id="find" type="button" hidden></button>
+    </div>
+
+    <!-- Opened from "Search Wikipedia" when no article matched the place on its own. -->
+    <div id="search" class="wiki-search" hidden>
+      <div class="wiki-search-row">
+        <input class="trek-input" id="q" type="search" maxlength="100" autocomplete="off" />
+        <button class="trek-btn trek-btn--secondary" id="go" type="button"></button>
+      </div>
+      <div class="wiki-results" id="results"></div>
+      <p class="wiki-credit" id="search-note" hidden></p>
     </div>
   </section>
 
@@ -149,25 +176,25 @@
     // "About" is TREK's "About the place" text, labelled "Description" in a place's details.
     var TEXT = {
       en: {
-        open: 'Read on Wikipedia', more: 'Show the Wikipedia summary', less: 'Hide the Wikipedia summary', source: 'Wikipedia', credit: 'Text from Wikipedia, CC BY-SA', use: 'Use as About text',
+        open: 'Read on Wikipedia', find: 'Search Wikipedia', searchGo: 'Search', searchLabel: 'Search Wikipedia for this place', searching: 'Searching…', noResults: 'No articles found. Try other words.', more: 'Show the Wikipedia summary', less: 'Hide the Wikipedia summary', source: 'Wikipedia', credit: 'Text from Wikipedia, CC BY-SA', use: 'Use as About text',
         confirmTitle: 'Replace the About text?', confirmBody: 'The current About text of this place will be replaced by the Wikipedia summary.', confirmYes: 'Replace',
         saved: 'About text updated', notSaved: 'The place could not be updated. You may not be allowed to edit it.',
         none: 'No Wikipedia article found for this place.', noPlace: 'Open a place to see its Wikipedia summary.', error: 'Wikipedia could not be reached.', retry: 'Try again'
       },
       de: {
-        open: 'Auf Wikipedia lesen', more: 'Wikipedia-Zusammenfassung anzeigen', less: 'Wikipedia-Zusammenfassung ausblenden', source: 'Wikipedia', credit: 'Text aus Wikipedia, CC BY-SA', use: 'Als Beschreibung übernehmen',
+        open: 'Auf Wikipedia lesen', find: 'Wikipedia durchsuchen', searchGo: 'Suchen', searchLabel: 'Wikipedia nach diesem Ort durchsuchen', searching: 'Suche läuft…', noResults: 'Keine Artikel gefunden. Versuche andere Wörter.', more: 'Wikipedia-Zusammenfassung anzeigen', less: 'Wikipedia-Zusammenfassung ausblenden', source: 'Wikipedia', credit: 'Text aus Wikipedia, CC BY-SA', use: 'Als Beschreibung übernehmen',
         confirmTitle: 'Beschreibung ersetzen?', confirmBody: 'Die aktuelle Beschreibung dieses Ortes wird durch die Wikipedia-Zusammenfassung ersetzt.', confirmYes: 'Ersetzen',
         saved: 'Beschreibung aktualisiert', notSaved: 'Der Ort konnte nicht aktualisiert werden. Möglicherweise darfst du ihn nicht bearbeiten.',
         none: 'Kein Wikipedia-Artikel zu diesem Ort gefunden.', noPlace: 'Öffne einen Ort, um seine Wikipedia-Zusammenfassung zu sehen.', error: 'Wikipedia ist nicht erreichbar.', retry: 'Erneut versuchen'
       },
       fr: {
-        open: 'Lire sur Wikipédia', more: 'Afficher le résumé Wikipédia', less: 'Masquer le résumé Wikipédia', source: 'Wikipédia', credit: 'Texte de Wikipédia, CC BY-SA', use: 'Utiliser comme description',
+        open: 'Lire sur Wikipédia', find: 'Chercher sur Wikipédia', searchGo: 'Chercher', searchLabel: 'Chercher ce lieu sur Wikipédia', searching: 'Recherche…', noResults: 'Aucun article trouvé. Essayez d’autres mots.', more: 'Afficher le résumé Wikipédia', less: 'Masquer le résumé Wikipédia', source: 'Wikipédia', credit: 'Texte de Wikipédia, CC BY-SA', use: 'Utiliser comme description',
         confirmTitle: 'Remplacer la description ?', confirmBody: 'La description actuelle de ce lieu sera remplacée par le résumé Wikipédia.', confirmYes: 'Remplacer',
         saved: 'Description mise à jour', notSaved: "Le lieu n'a pas pu être mis à jour. Vous n'avez peut-être pas le droit de le modifier.",
         none: 'Aucun article Wikipédia trouvé pour ce lieu.', noPlace: 'Ouvrez un lieu pour voir son résumé Wikipédia.', error: 'Wikipédia est injoignable.', retry: 'Réessayer'
       },
       es: {
-        open: 'Leer en Wikipedia', more: 'Mostrar el resumen de Wikipedia', less: 'Ocultar el resumen de Wikipedia', source: 'Wikipedia', credit: 'Texto de Wikipedia, CC BY-SA', use: 'Usar como descripción',
+        open: 'Leer en Wikipedia', find: 'Buscar en Wikipedia', searchGo: 'Buscar', searchLabel: 'Buscar este lugar en Wikipedia', searching: 'Buscando…', noResults: 'No se encontraron artículos. Prueba con otras palabras.', more: 'Mostrar el resumen de Wikipedia', less: 'Ocultar el resumen de Wikipedia', source: 'Wikipedia', credit: 'Texto de Wikipedia, CC BY-SA', use: 'Usar como descripción',
         confirmTitle: '¿Reemplazar la descripción?', confirmBody: 'La descripción actual de este lugar se reemplazará por el resumen de Wikipedia.', confirmYes: 'Reemplazar',
         saved: 'Descripción actualizada', notSaved: 'No se pudo actualizar el lugar. Puede que no tengas permiso para editarlo.',
         none: 'No se encontró ningún artículo de Wikipedia para este lugar.', noPlace: 'Abre un lugar para ver su resumen de Wikipedia.', error: 'No se pudo conectar con Wikipedia.', retry: 'Reintentar'
@@ -229,19 +256,100 @@
       fit();
     }
 
-    function note(message, canRetry) {
+    function note(message, canRetry, canSearch) {
       $('note-text').textContent = message;
       $('retry').textContent = t.retry;
       $('retry').hidden = !canRetry;
+      $('find').textContent = t.find;
+      $('find').hidden = !canSearch;
       show('note');
+    }
+
+    // ---- Searching by hand, when no article matched the place on its own ----
+
+    function closeSearch() {
+      $('search').hidden = true;
+      $('results').textContent = '';
+      $('search-note').hidden = true;
+      $('q').value = '';
+    }
+
+    function searchNote(message) {
+      $('search-note').textContent = message || '';
+      $('search-note').hidden = !message;
+    }
+
+    // `query` empty: the server searches for the place's name and tells us what that was.
+    async function search(query) {
+      var key = loadedKey;
+      $('results').textContent = '';
+      $('go').disabled = true;
+      searchNote(t.searching);
+      var data = null;
+      try {
+        var p = target();
+        if (query) p.q = query;
+        data = await trek.invoke('/search?' + new URLSearchParams(p).toString());
+      } catch (e) {}
+      if (key !== loadedKey || $('search').hidden) return;
+      $('go').disabled = false;
+      if (!data || data.state !== 'results') return searchNote(t.error);
+      if (!$('q').value) $('q').value = data.query || '';
+      if (!data.results.length) return searchNote(t.noResults);
+      searchNote('');
+      data.results.forEach(function (r) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'wiki-result';
+        var title = document.createElement('b');
+        title.textContent = r.title;
+        b.appendChild(title);
+        if (r.description) {
+          var desc = document.createElement('span');
+          desc.textContent = r.description;
+          b.appendChild(desc);
+        }
+        b.addEventListener('click', function () { pick(r); });
+        $('results').appendChild(b);
+      });
+    }
+
+    async function pick(result) {
+      var key = loadedKey;
+      Array.prototype.forEach.call($('results').children, function (b) { b.disabled = true; });
+      var data = null;
+      try {
+        var body = target();
+        body.title = result.title;
+        body.articleLang = result.lang;
+        data = await trek.invoke('/pick', { method: 'POST', body: body });
+        // Same as on opening a place: an empty About text is filled once, without asking.
+        if (data && data.autoFill) data = await write({ auto: true }) || data;
+      } catch (e) {}
+      if (key !== loadedKey) return;
+      if (!data || data.state !== 'found') {
+        Array.prototype.forEach.call($('results').children, function (b) { b.disabled = false; });
+        return searchNote(t.error);
+      }
+      render(data);
+    }
+
+    function openSearch() {
+      $('find').hidden = true;
+      $('q').setAttribute('aria-label', t.searchLabel);
+      $('q').placeholder = t.find;
+      $('go').textContent = t.searchGo;
+      $('search').hidden = false;
+      search('');
     }
 
     function render(data) {
       shown = null;
+      closeSearch();
       if (data) setSize(data.size);
-      if (!data || data.state === 'no-place') return note(t.noPlace, false);
-      if (data.state === 'none') return note(t.none, false);
-      if (data.state !== 'found') return note(t.error, true);
+      if (!data || data.state === 'no-place') return note(t.noPlace, false, false);
+      if (data.state === 'none') return note(t.none, false, true);
+      if (data.state !== 'found') return note(t.error, true, false);
       shown = data;
       if (data.written === false) cannotWrite = true;
       var inAbout = data.about === 'wikipedia';
@@ -276,7 +384,9 @@
     // Ask for the summary. `quiet` keeps the card as it is while asking (a background refresh).
     async function load(quiet) {
       var key = loadedKey;
-      if (!quiet) show('loading');
+      // A background refresh must not wipe a search the person is in the middle of.
+      if (quiet && !$('search').hidden) return;
+      if (!quiet) { closeSearch(); show('loading'); }
       var data;
       try {
         data = await trek.invoke('/summary?' + new URLSearchParams(target()).toString());
@@ -342,6 +452,11 @@
     $('toggle').addEventListener('click', function () { expanded = !expanded; layout(); fit(); });
     $('use').addEventListener('click', useAsAbout);
     $('retry').addEventListener('click', function () { if (current) load(false); });
+    $('find').addEventListener('click', function () { if (current) openSearch(); });
+    $('go').addEventListener('click', function () { if (current) search($('q').value.trim()); });
+    $('q').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && current) { e.preventDefault(); search($('q').value.trim()); }
+    });
   </script>
 </body>
 </html>
