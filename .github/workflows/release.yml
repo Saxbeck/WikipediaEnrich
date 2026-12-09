@@ -1,0 +1,74 @@
+name: Release
+
+# Builds plugin.zip and publishes it as a GitHub release, which is where our plugin
+# registry (Saxbeck/trek-plugins) and TREK itself download the plugin from.
+#
+# Two ways to run it:
+#   - push a version tag:   git tag v1.2.3 && git push origin v1.2.3
+#   - Actions tab -> Release -> Run workflow: releases the current commit of the chosen
+#     branch under the version in trek-plugin.json
+#
+# A version is released once. TREK pins the zip's checksum, so an existing release is
+# never overwritten: bump the version in trek-plugin.json and package.json instead.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./trek-plugin.json').version")
+          package=$(node -p "require('./package.json').version")
+          tag="v$version"
+          if [ "$version" != "$package" ]; then
+            echo "::error::trek-plugin.json says $version but package.json says $package"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in trek-plugin.json ($version)"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to replace a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::$TAG is already released. Bump the version instead."
+            exit 1
+          fi
+
+      - name: Test
+        run: npm test
+
+      - name: Pack
+        run: |
+          npm install --no-audit --no-fund
+          npx trek-plugin pack
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" plugin.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes
