@@ -1,7 +1,7 @@
 // Run with `npm test`. No network: Wikipedia is replaced by a stubbed fetch.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lookupPlace, userAgent, summarize, nameScore, wikiLang, parseWikipediaUrl } = require('../server/wikipedia');
+const { lookupPlace, aboutText, hasWikipediaLink, userAgent, summarize, nameScore, wikiLang, parseWikipediaUrl } = require('../server/wikipedia');
 
 /** A fetch that answers each API call from `answer(params, host)` and records the calls. */
 function stubFetch(answer) {
@@ -102,7 +102,14 @@ test('a place whose website is a Wikipedia article uses that article', async () 
 test('the admin contact is sent in the User-Agent, and cannot break out of it', async () => {
   const { fetchImpl, calls } = stubFetch(() => []);
   await lookupPlace({ name: 'Anywhere' }, ['en'], { fetchImpl, contact: 'https://trek.example.com' });
-  assert.equal(calls[0].headers['user-agent'], 'trek-plugin-wikipedia-enrich/1.0 (https://trek.example.com)');
-  assert.equal(userAgent('a)\r\nX-Evil: 1 (b'), 'trek-plugin-wikipedia-enrich/1.0 (aX-Evil: 1 b)');
-  assert.equal(userAgent(''), 'trek-plugin-wikipedia-enrich/1.0 (TREK travel planner plugin)');
+  assert.equal(calls[0].headers['user-agent'], 'trek-plugin-wikipedia-enrich/1.1 (https://trek.example.com)');
+  assert.equal(userAgent('a)\r\nX-Evil: 1 (b'), 'trek-plugin-wikipedia-enrich/1.1 (aX-Evil: 1 b)');
+  assert.equal(userAgent(''), 'trek-plugin-wikipedia-enrich/1.1 (TREK travel planner plugin)');
+});
+
+test('the About text is the summary plus a Markdown link that survives odd characters', () => {
+  const text = aboutText({ summary: '1. FC Example *is* a [club] <b>.', url: 'https://en.wikipedia.org/wiki/Noma_(restaurant)' });
+  assert.equal(text, '1\\. FC Example \\*is\\* a \\[club] \\<b>.\n\n[Wikipedia](https://en.wikipedia.org/wiki/Noma_%28restaurant%29)');
+  assert.equal(hasWikipediaLink(text), true);
+  assert.equal(hasWikipediaLink('Our own note, see https://example.com'), false);
 });

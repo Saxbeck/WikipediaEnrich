@@ -2,7 +2,7 @@
 // its lead section down to a short summary. No TREK APIs in here, so it can be tested
 // with a stubbed fetch (see test/wikipedia.test.js).
 
-const USER_AGENT_BASE = 'trek-plugin-wikipedia-enrich/1.0';
+const USER_AGENT_BASE = 'trek-plugin-wikipedia-enrich/1.1';
 const REQUEST_TIMEOUT_MS = 6000;
 
 // How far from the place's pin an article may be and still count as "the same thing".
@@ -248,4 +248,33 @@ async function lookupPlace(place, langs, options = {}) {
   return null;
 }
 
-module.exports = { lookupPlace, userAgent, summarize, nameScore, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };
+/**
+ * Escape what Markdown would read as formatting, so a summary shows as the plain text it
+ * is. Only the characters that change the rendering: a few TREK lists show the raw text.
+ */
+function escapeMarkdown(text) {
+  return String(text)
+    .replace(/([\\`*[<~])/g, '\\$1')
+    .replace(/^(\s*\d+)([.)])/, '$1\\$2') // "1. FC Köln" is not a numbered list
+    .replace(/^(\s*)([#+>-])/, '$1\\$2');
+}
+
+/** A URL that is safe inside a Markdown link: "Noma_(restaurant)" would end the link early. */
+function markdownUrl(url) {
+  return String(url).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s/g, '%20');
+}
+
+/**
+ * The text written into a place's "About the place" field (its `description`), which TREK
+ * renders as Markdown: the summary, then a link to the article that also credits the source.
+ */
+function aboutText(result) {
+  return `${escapeMarkdown(result.summary)}\n\n[Wikipedia](${markdownUrl(result.url)})`;
+}
+
+/** True when a text already links to a Wikipedia article, i.e. it came from here or says the same. */
+function hasWikipediaLink(text) {
+  return /\(<?https:\/\/[a-z-]{2,12}(\.m)?\.wikipedia\.org\/wiki\/[^)\s]+\)/.test(String(text || ''));
+}
+
+module.exports = { lookupPlace, aboutText, hasWikipediaLink, escapeMarkdown, userAgent, summarize, nameScore, normalizeName, wikiLang, parseWikipediaUrl, distanceKm };

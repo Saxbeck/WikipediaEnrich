@@ -1,15 +1,16 @@
 {
   "id": "wikipedia-enrich",
   "name": "Wikipedia Enrich",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "apiVersion": 1,
   "author": "Saxbeck",
-  "description": "Adds a short Wikipedia summary and a link to the article to a place's details.",
+  "description": "Fills a place's About text with a short Wikipedia summary and a link to the article.",
   "type": "widget",
   "trek": ">=4.0.0 <6.0.0",
   "nativeModules": false,
   "permissions": [
     "db:read:trips",
+    "db:write:places",
     "db:meta",
     "http:outbound:*.wikipedia.org"
   ],
@@ -27,6 +28,13 @@
     }
   },
   "settings": [
+    {
+      "key": "auto_fill",
+      "label": "Fill empty About texts automatically",
+      "input_type": "checkbox",
+      "hint": "When a place with an empty About text is opened, write the Wikipedia summary into it. Existing text is never replaced without asking.",
+      "default": true
+    },
     {
       "key": "language",
       "label": "Wikipedia language",

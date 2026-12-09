@@ -7,6 +7,10 @@
   <!-- trek:ui -->
   <style>
     .wiki { margin: 2px; display: flex; flex-direction: column; gap: 10px; }
+    /* In a place's details TREK already draws a box around the frame: no second card inside it. */
+    [data-surface="detail-slot"] .wiki {
+      margin: 0; padding: 12px 14px; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    }
     .wiki-head { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
     .wiki-mark {
       flex: none; width: 20px; height: 20px; border-radius: 6px;
@@ -17,9 +21,9 @@
     .wiki-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
     .wiki-desc { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
     .wiki-desc::first-letter { text-transform: uppercase; }
-    .wiki-summary { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-    .wiki-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-    .wiki-credit { font-size: 12px; color: var(--text-faint); }
+    .wiki-summary { margin: 10px 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .wiki-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+    .wiki-credit { margin: 10px 0 0; font-size: 12px; color: var(--text-faint); }
     .wiki-btn svg { flex: none; }
     .wiki-line { height: 12px; border-radius: 6px; }
     .wiki-note { margin: 0; color: var(--text-muted); }
@@ -45,16 +49,18 @@
         <h2 class="wiki-title" id="title"></h2>
         <p class="wiki-desc" id="desc"></p>
       </div>
-      <p class="wiki-summary" id="summary" style="margin-top: 10px"></p>
-      <div class="wiki-foot" style="margin-top: 12px">
+      <!-- Hidden once the summary is the place's About text: TREK shows that right above. -->
+      <p class="wiki-summary" id="summary"></p>
+      <div class="wiki-actions">
         <button class="trek-btn trek-btn--primary wiki-btn" id="open" type="button">
           <span id="open-label"></span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
           </svg>
         </button>
-        <span class="wiki-credit" id="credit"></span>
+        <button class="trek-btn trek-btn--secondary" id="use" type="button" hidden></button>
       </div>
+      <p class="wiki-credit" id="credit"></p>
     </div>
 
     <div id="note" class="trek-stack" hidden>
@@ -66,19 +72,42 @@
   <script>
     // The design kit is inlined above (window.trek + native styles). The frame is
     // sandboxed at an opaque origin, so everything goes through window.trek.
+    // "About" is TREK's "About the place" text, labelled "Description" in a place's details.
     var TEXT = {
-      en: { open: 'Read on Wikipedia', credit: 'Text from Wikipedia, CC BY-SA', none: 'No Wikipedia article found for this place.', noPlace: 'Open a place to see its Wikipedia summary.', error: 'Wikipedia could not be reached.', retry: 'Try again' },
-      da: { open: 'Læs på Wikipedia', credit: 'Tekst fra Wikipedia, CC BY-SA', none: 'Ingen Wikipedia-artikel fundet for dette sted.', noPlace: 'Åbn et sted for at se dets Wikipedia-resumé.', error: 'Wikipedia kunne ikke nås.', retry: 'Prøv igen' },
-      de: { open: 'Auf Wikipedia lesen', credit: 'Text aus Wikipedia, CC BY-SA', none: 'Kein Wikipedia-Artikel zu diesem Ort gefunden.', noPlace: 'Öffne einen Ort, um seine Wikipedia-Zusammenfassung zu sehen.', error: 'Wikipedia ist nicht erreichbar.', retry: 'Erneut versuchen' },
-      fr: { open: 'Lire sur Wikipédia', credit: 'Texte de Wikipédia, CC BY-SA', none: 'Aucun article Wikipédia trouvé pour ce lieu.', noPlace: 'Ouvrez un lieu pour voir son résumé Wikipédia.', error: 'Wikipédia est injoignable.', retry: 'Réessayer' },
-      es: { open: 'Leer en Wikipedia', credit: 'Texto de Wikipedia, CC BY-SA', none: 'No se encontró ningún artículo de Wikipedia para este lugar.', noPlace: 'Abre un lugar para ver su resumen de Wikipedia.', error: 'No se pudo conectar con Wikipedia.', retry: 'Reintentar' }
+      en: {
+        open: 'Read on Wikipedia', credit: 'Text from Wikipedia, CC BY-SA', use: 'Use as About text',
+        confirmTitle: 'Replace the About text?', confirmBody: 'The current About text of this place will be replaced by the Wikipedia summary.', confirmYes: 'Replace',
+        saved: 'About text updated', notSaved: 'The place could not be updated. You may not be allowed to edit it.',
+        none: 'No Wikipedia article found for this place.', noPlace: 'Open a place to see its Wikipedia summary.', error: 'Wikipedia could not be reached.', retry: 'Try again'
+      },
+      de: {
+        open: 'Auf Wikipedia lesen', credit: 'Text aus Wikipedia, CC BY-SA', use: 'Als Beschreibung übernehmen',
+        confirmTitle: 'Beschreibung ersetzen?', confirmBody: 'Die aktuelle Beschreibung dieses Ortes wird durch die Wikipedia-Zusammenfassung ersetzt.', confirmYes: 'Ersetzen',
+        saved: 'Beschreibung aktualisiert', notSaved: 'Der Ort konnte nicht aktualisiert werden. Möglicherweise darfst du ihn nicht bearbeiten.',
+        none: 'Kein Wikipedia-Artikel zu diesem Ort gefunden.', noPlace: 'Öffne einen Ort, um seine Wikipedia-Zusammenfassung zu sehen.', error: 'Wikipedia ist nicht erreichbar.', retry: 'Erneut versuchen'
+      },
+      fr: {
+        open: 'Lire sur Wikipédia', credit: 'Texte de Wikipédia, CC BY-SA', use: 'Utiliser comme description',
+        confirmTitle: 'Remplacer la description ?', confirmBody: 'La description actuelle de ce lieu sera remplacée par le résumé Wikipédia.', confirmYes: 'Remplacer',
+        saved: 'Description mise à jour', notSaved: "Le lieu n'a pas pu être mis à jour. Vous n'avez peut-être pas le droit de le modifier.",
+        none: 'Aucun article Wikipédia trouvé pour ce lieu.', noPlace: 'Ouvrez un lieu pour voir son résumé Wikipédia.', error: 'Wikipédia est injoignable.', retry: 'Réessayer'
+      },
+      es: {
+        open: 'Leer en Wikipedia', credit: 'Texto de Wikipedia, CC BY-SA', use: 'Usar como descripción',
+        confirmTitle: '¿Reemplazar la descripción?', confirmBody: 'La descripción actual de este lugar se reemplazará por el resumen de Wikipedia.', confirmYes: 'Reemplazar',
+        saved: 'Descripción actualizada', notSaved: 'No se pudo actualizar el lugar. Puede que no tengas permiso para editarlo.',
+        none: 'No se encontró ningún artículo de Wikipedia para este lugar.', noPlace: 'Abre un lugar para ver su resumen de Wikipedia.', error: 'No se pudo conectar con Wikipedia.', retry: 'Reintentar'
+      }
     };
 
     var $ = function (id) { return document.getElementById(id); };
     var t = TEXT.en;
-    var current = null;   // the context the card was last loaded for
-    var loadedKey = null; // place + trip + locale of that load
-    var articleUrl = null;
+    var current = null;     // the context the card shows
+    var loadedKey = null;   // place + trip + locale of that context
+    var shown = null;       // the last 'found' answer
+    var autoTried = false;  // the automatic About fill runs at most once per place view
+    var cannotWrite = false; // a write was refused: stop offering it for this place
+    var refreshTimer = null;
 
     function show(which) {
       $('loading').hidden = which !== 'loading';
@@ -94,35 +123,75 @@
     }
 
     function render(data) {
+      shown = null;
       if (!data || data.state === 'no-place') return note(t.noPlace, false);
       if (data.state === 'none') return note(t.none, false);
       if (data.state !== 'found') return note(t.error, true);
-      articleUrl = data.url;
+      shown = data;
+      if (data.written === false) cannotWrite = true;
+      var inAbout = data.about === 'wikipedia';
       $('title').textContent = data.title;
       $('desc').textContent = data.description || '';
       $('desc').hidden = !data.description;
       $('summary').textContent = data.summary;
       $('summary').lang = data.lang;
+      $('summary').hidden = inAbout;
       $('open-label').textContent = t.open;
+      $('use').textContent = t.use;
+      $('use').hidden = inAbout || cannotWrite;
+      $('use').disabled = false;
       $('credit').textContent = t.credit;
+      $('credit').hidden = inAbout; // the About text carries its own Wikipedia link
       show('article');
     }
 
-    async function load() {
-      var ctx = current;
+    function target() {
+      var p = {};
+      if (current.placeId) p.placeId = current.placeId;
+      if (current.tripId) p.tripId = current.tripId;
+      if (current.locale) p.lang = current.locale;
+      return p;
+    }
+
+    // Ask for the summary. `quiet` keeps the card as it is while asking (a background refresh).
+    async function load(quiet) {
       var key = loadedKey;
-      show('loading');
-      var params = new URLSearchParams();
-      if (ctx.placeId) params.set('placeId', ctx.placeId);
-      if (ctx.tripId) params.set('tripId', ctx.tripId);
-      if (ctx.locale) params.set('lang', ctx.locale);
+      if (!quiet) show('loading');
       var data;
       try {
-        data = await trek.invoke('/summary?' + params.toString());
+        data = await trek.invoke('/summary?' + new URLSearchParams(target()).toString());
+        // An empty About text is filled without asking, once (the server checks both again).
+        if (data && data.autoFill && !autoTried) {
+          autoTried = true;
+          data = await write({ auto: true }) || data;
+        }
       } catch (e) {
+        if (quiet) return;
         data = { state: 'unavailable' };
       }
       if (key === loadedKey) render(data); // drop the answer if the user moved to another place
+    }
+
+    function write(extra) {
+      var body = target();
+      for (var k in extra) body[k] = extra[k];
+      return trek.invoke('/about', { method: 'POST', body: body });
+    }
+
+    async function useAsAbout() {
+      if (!shown) return;
+      var key = loadedKey;
+      if (shown.about === 'other') {
+        var ok = await trek.confirm({ title: t.confirmTitle, message: t.confirmBody, confirmLabel: t.confirmYes, danger: true });
+        if (!ok || key !== loadedKey) return;
+      }
+      $('use').disabled = true;
+      var data = null;
+      try { data = await write({ replace: true }); } catch (e) {}
+      if (key !== loadedKey) return;
+      if (data && data.written) trek.notify('success', t.saved);
+      else { cannotWrite = true; trek.notify('error', t.notSaved); }
+      render(data && data.state ? data : shown);
     }
 
     trek.onContext(function (ctx) {
@@ -132,12 +201,22 @@
       if (key === loadedKey) return;
       loadedKey = key;
       current = ctx;
+      autoTried = false;
+      cannotWrite = false;
       t = TEXT[String(ctx.locale || 'en').toLowerCase().split('-')[0]] || TEXT.en;
-      load();
+      load(false);
     });
 
-    $('open').addEventListener('click', function () { if (articleUrl) trek.openExternal(articleUrl); });
-    $('retry').addEventListener('click', function () { if (current) load(); });
+    // Someone edited a place of this trip (possibly this one's About text): look again.
+    trek.onEvent(function (event) {
+      if (event !== 'place:updated' || !current) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () { load(true); }, 600);
+    });
+
+    $('open').addEventListener('click', function () { if (shown) trek.openExternal(shown.url); });
+    $('use').addEventListener('click', useAsAbout);
+    $('retry').addEventListener('click', function () { if (current) load(false); });
   </script>
 </body>
 </html>

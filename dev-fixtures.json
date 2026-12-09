@@ -4,17 +4,50 @@
     "previewPlaceId": 1
   },
   "users": {
-    "1": { "id": 1, "username": "dev", "display_name": "Dev User" }
+    "1": {
+      "id": 1,
+      "username": "dev",
+      "display_name": "Dev User"
+    }
   },
   "trips": {
     "1": {
-      "members": [1],
-      "data": { "id": 1, "title": "Paris and Copenhagen" },
+      "members": [
+        1
+      ],
+      "data": {
+        "id": 1,
+        "title": "Paris and Copenhagen"
+      },
       "places": [
-        { "id": 1, "trip_id": 1, "name": "Eiffel Tower", "lat": 48.8584, "lng": 2.2945 },
-        { "id": 2, "trip_id": 1, "name": "Rundetårn", "lat": 55.6814, "lng": 12.5758 },
-        { "id": 3, "trip_id": 1, "name": "Café Paris", "lat": 55.6761, "lng": 12.5683 },
-        { "id": 4, "trip_id": 1, "name": "Louvre", "website": "https://en.wikipedia.org/wiki/Louvre" }
+        {
+          "id": 1,
+          "trip_id": 1,
+          "name": "Eiffel Tower",
+          "lat": 48.8584,
+          "lng": 2.2945
+        },
+        {
+          "id": 2,
+          "trip_id": 1,
+          "name": "Rundetårn",
+          "lat": 55.6814,
+          "lng": 12.5758,
+          "description": "Our own note about the tower."
+        },
+        {
+          "id": 3,
+          "trip_id": 1,
+          "name": "Café Paris",
+          "lat": 55.6761,
+          "lng": 12.5683
+        },
+        {
+          "id": 4,
+          "trip_id": 1,
+          "name": "Louvre",
+          "website": "https://en.wikipedia.org/wiki/Louvre"
+        }
       ]
     }
   }
