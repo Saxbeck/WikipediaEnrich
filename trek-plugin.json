@@ -1,0 +1,44 @@
+{
+  "id": "wikipedia-enrich",
+  "name": "Wikipedia Enrich",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "author": "Saxbeck",
+  "description": "Adds a short Wikipedia summary and a link to the article to a place's details.",
+  "type": "widget",
+  "trek": ">=4.0.0 <6.0.0",
+  "nativeModules": false,
+  "permissions": [
+    "db:read:trips",
+    "db:meta",
+    "http:outbound:*.wikipedia.org"
+  ],
+  "requiredAddons": [],
+  "pluginDependencies": [],
+  "icon": "BookOpenText",
+  "egress": [
+    "*.wikipedia.org"
+  ],
+  "capabilities": {
+    "widget": {
+      "title": "Wikipedia",
+      "defaultSize": "medium",
+      "slot": "place-detail"
+    }
+  },
+  "settings": [
+    {
+      "key": "language",
+      "label": "Wikipedia language",
+      "hint": "A language code such as en, de or da. Use auto to follow each user's TREK language. English is tried when the chosen language has no article.",
+      "placeholder": "auto",
+      "default": "auto"
+    },
+    {
+      "key": "contact",
+      "label": "Contact for Wikipedia",
+      "hint": "A URL or email address for this TREK instance. Wikipedia asks API clients to identify themselves and throttles those that do not; this is sent in the User-Agent header.",
+      "placeholder": "https://trek.example.com"
+    }
+  ]
+}

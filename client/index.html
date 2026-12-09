@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wikipedia</title>
+  <!-- trek:ui -->
+  <style>
+    .wiki { margin: 2px; display: flex; flex-direction: column; gap: 10px; }
+    .wiki-head { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+    .wiki-mark {
+      flex: none; width: 20px; height: 20px; border-radius: 6px;
+      display: grid; place-items: center;
+      background: var(--bg-tertiary); color: var(--text-secondary);
+      font-family: 'Linux Libertine', Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1;
+    }
+    .wiki-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    .wiki-desc { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+    .wiki-desc::first-letter { text-transform: uppercase; }
+    .wiki-summary { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .wiki-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+    .wiki-credit { font-size: 12px; color: var(--text-faint); }
+    .wiki-btn svg { flex: none; }
+    .wiki-line { height: 12px; border-radius: 6px; }
+    .wiki-note { margin: 0; color: var(--text-muted); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <section class="trek-card wiki" aria-live="polite">
+    <div class="wiki-head">
+      <span class="wiki-mark" aria-hidden="true">W</span>
+      <span class="trek-eyebrow">Wikipedia</span>
+    </div>
+
+    <div id="loading" class="trek-stack" aria-hidden="true">
+      <div class="trek-skeleton wiki-line" style="width: 45%"></div>
+      <div class="trek-skeleton wiki-line" style="width: 100%"></div>
+      <div class="trek-skeleton wiki-line" style="width: 92%"></div>
+      <div class="trek-skeleton wiki-line" style="width: 70%"></div>
+    </div>
+
+    <div id="article" hidden>
+      <div>
+        <h2 class="wiki-title" id="title"></h2>
+        <p class="wiki-desc" id="desc"></p>
+      </div>
+      <p class="wiki-summary" id="summary" style="margin-top: 10px"></p>
+      <div class="wiki-foot" style="margin-top: 12px">
+        <button class="trek-btn trek-btn--primary wiki-btn" id="open" type="button">
+          <span id="open-label"></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
+        </button>
+        <span class="wiki-credit" id="credit"></span>
+      </div>
+    </div>
+
+    <div id="note" class="trek-stack" hidden>
+      <p class="wiki-note" id="note-text"></p>
+      <div><button class="trek-btn trek-btn--secondary" id="retry" type="button" hidden></button></div>
+    </div>
+  </section>
+
+  <script>
+    // The design kit is inlined above (window.trek + native styles). The frame is
+    // sandboxed at an opaque origin, so everything goes through window.trek.
+    var TEXT = {
+      en: { open: 'Read on Wikipedia', credit: 'Text from Wikipedia, CC BY-SA', none: 'No Wikipedia article found for this place.', noPlace: 'Open a place to see its Wikipedia summary.', error: 'Wikipedia could not be reached.', retry: 'Try again' },
+      da: { open: 'Læs på Wikipedia', credit: 'Tekst fra Wikipedia, CC BY-SA', none: 'Ingen Wikipedia-artikel fundet for dette sted.', noPlace: 'Åbn et sted for at se dets Wikipedia-resumé.', error: 'Wikipedia kunne ikke nås.', retry: 'Prøv igen' },
+      de: { open: 'Auf Wikipedia lesen', credit: 'Text aus Wikipedia, CC BY-SA', none: 'Kein Wikipedia-Artikel zu diesem Ort gefunden.', noPlace: 'Öffne einen Ort, um seine Wikipedia-Zusammenfassung zu sehen.', error: 'Wikipedia ist nicht erreichbar.', retry: 'Erneut versuchen' },
+      fr: { open: 'Lire sur Wikipédia', credit: 'Texte de Wikipédia, CC BY-SA', none: 'Aucun article Wikipédia trouvé pour ce lieu.', noPlace: 'Ouvrez un lieu pour voir son résumé Wikipédia.', error: 'Wikipédia est injoignable.', retry: 'Réessayer' },
+      es: { open: 'Leer en Wikipedia', credit: 'Texto de Wikipedia, CC BY-SA', none: 'No se encontró ningún artículo de Wikipedia para este lugar.', noPlace: 'Abre un lugar para ver su resumen de Wikipedia.', error: 'No se pudo conectar con Wikipedia.', retry: 'Reintentar' }
+    };
+
+    var $ = function (id) { return document.getElementById(id); };
+    var t = TEXT.en;
+    var current = null;   // the context the card was last loaded for
+    var loadedKey = null; // place + trip + locale of that load
+    var articleUrl = null;
+
+    function show(which) {
+      $('loading').hidden = which !== 'loading';
+      $('article').hidden = which !== 'article';
+      $('note').hidden = which !== 'note';
+    }
+
+    function note(message, canRetry) {
+      $('note-text').textContent = message;
+      $('retry').textContent = t.retry;
+      $('retry').hidden = !canRetry;
+      show('note');
+    }
+
+    function render(data) {
+      if (!data || data.state === 'no-place') return note(t.noPlace, false);
+      if (data.state === 'none') return note(t.none, false);
+      if (data.state !== 'found') return note(t.error, true);
+      articleUrl = data.url;
+      $('title').textContent = data.title;
+      $('desc').textContent = data.description || '';
+      $('desc').hidden = !data.description;
+      $('summary').textContent = data.summary;
+      $('summary').lang = data.lang;
+      $('open-label').textContent = t.open;
+      $('credit').textContent = t.credit;
+      show('article');
+    }
+
+    async function load() {
+      var ctx = current;
+      var key = loadedKey;
+      show('loading');
+      var params = new URLSearchParams();
+      if (ctx.placeId) params.set('placeId', ctx.placeId);
+      if (ctx.tripId) params.set('tripId', ctx.tripId);
+      if (ctx.locale) params.set('lang', ctx.locale);
+      var data;
+      try {
+        data = await trek.invoke('/summary?' + params.toString());
+      } catch (e) {
+        data = { state: 'unavailable' };
+      }
+      if (key === loadedKey) render(data); // drop the answer if the user moved to another place
+    }
+
+    trek.onContext(function (ctx) {
+      // The host re-sends the context on every theme or accent change; only a new place,
+      // trip or language is a reason to ask again.
+      var key = [ctx.placeId, ctx.tripId, ctx.locale].join('|');
+      if (key === loadedKey) return;
+      loadedKey = key;
+      current = ctx;
+      t = TEXT[String(ctx.locale || 'en').toLowerCase().split('-')[0]] || TEXT.en;
+      load();
+    });
+
+    $('open').addEventListener('click', function () { if (articleUrl) trek.openExternal(articleUrl); });
+    $('retry').addEventListener('click', function () { if (current) load(); });
+  </script>
+</body>
+</html>
